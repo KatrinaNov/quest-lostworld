@@ -78,5 +78,6 @@ on conflict (singleton) do update set entry_code = excluded.entry_code;
 - [Репозиторий](https://github.com/KatrinaNov/quest-lostworld) и [инструкция по публикации](docs/DEPLOYMENT.md).
 - [Настройка Supabase](docs/SUPABASE_SETUP.md) и [SQL-миграции](supabase/migrations). Для нового проекта применяйте миграции по порядку. Для обновлённого сохранения прогресса лабиринта нужна [миграция 004](supabase/migrations/202611180004_maze_progress.sql).
 - Для сохранения пятого чекпоинта храма при повторном входе примените [миграцию 005](supabase/migrations/202611180005_temple_checkpoint.sql).
+- Для входа по коду прямо в храм, пока там находится команда, примените [миграцию 012](supabase/migrations/202611300012_temple_late_join.sql) и опубликуйте обновлённую сборку. Игрок, присоединившийся во время испытания, получает свои звёзды и плиту.
 - Для общего прогресса печатей замка примените [миграцию 006](supabase/migrations/202611180006_dragon_castle.sql).
 - Для трёх новых заданий и зеркал замка примените [миграцию 008](supabase/migrations/202611250008_castle_puzzles.sql) и [миграцию 009](supabase/migrations/202611250009_castle_mirrors.sql).

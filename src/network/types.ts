@@ -111,6 +111,7 @@ export interface RoomEvents {
  * Сцена ничего не знает о Supabase.
  */
 export interface GameBridge {
+  readonly entryLocation?: 'temple';
   readonly self: Player;
   readonly roomCode: string;
   getPlayers(): Player[];

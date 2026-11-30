@@ -117,6 +117,7 @@ export class RealtimeRoom extends Emitter<RoomEvents> implements RoomSession {
   private castleQuest: CastleQuestSync | null = null;
   private castleStarting: Promise<void> | null = null;
   private lastWake = -Infinity;
+  entryLocation?: 'temple';
 
   constructor(
     private readonly client: SupabaseClient,
@@ -343,6 +344,8 @@ export class RealtimeRoom extends Emitter<RoomEvents> implements RoomSession {
         throw new GameError('full', `Комната заполнена (максимум ${APP_CONFIG.maxPlayers} игрока).`);
       }
 
+      if (options.mode !== 'create') this.entryLocation = await this.resolveEntryLocation();
+
       this.active = true;
       this.self.connected = true;
       this.initQuestSync(saved?.state);
@@ -354,6 +357,24 @@ export class RealtimeRoom extends Emitter<RoomEvents> implements RoomSession {
       await this.leave();
       if (err instanceof GameError) throw err;
       throw new GameError('network', 'Не удалось подключиться к комнате. Повторите попытку.');
+    }
+  }
+
+  private async resolveEntryLocation(): Promise<'temple' | undefined> {
+    const controller = new AbortController();
+    const timeout = setTimeout(() => controller.abort(), APP_CONFIG.subscribeTimeoutMs);
+    try {
+      const { data, error } = await this.client.rpc('temple_room_entry', {
+        p_room_code: this.roomCode,
+        p_name: this.self.name,
+        p_color: this.self.color,
+      }).abortSignal(controller.signal);
+      if (error?.code === 'PGRST202') return undefined;
+      if (error) throw new GameError('network', 'Не удалось определить локацию команды. Попробуйте подключиться ещё раз.');
+      if (data === 'full') throw new GameError('full', 'В команде храма уже четыре участника.');
+      return data === 'temple' ? 'temple' : undefined;
+    } finally {
+      clearTimeout(timeout);
     }
   }
 
@@ -772,12 +793,12 @@ export class RealtimeRoom extends Emitter<RoomEvents> implements RoomSession {
       this.rememberIslandState(state);
       // Квест джунглей нужен только во второй локации. Не создаём лишние RPC и
       // Postgres Realtime-канал, пока команда находится на острове с ключами.
-      if (state.locationId === 2) this.initJungleQuestSync();
+      if (state.locationId === 2 && !this.entryLocation) this.initJungleQuestSync();
       this.emit('questState', state);
     });
     const initial = this.quest.getState();
     this.rememberIslandState(initial);
-    if (initial.locationId === 2) this.initJungleQuestSync();
+    if (initial.locationId === 2 && !this.entryLocation) this.initJungleQuestSync();
     this.emit('questState', initial);
   }
 

@@ -18,7 +18,7 @@ export interface TempleQuestState {
   revision: number;
   doorOpen: boolean;
   players: Record<string, TemplePlayerState>;
-  /** Состав фиксируется при первом входе команды в храм и не меняется от Presence-мигания. */
+  /** Участники добавляются при входе в храм и сохраняются при переподключении. */
   team: TempleTeamMember[];
   /** Собранные звёзды: player id → номера 0..2. */
   stars: Record<string, number[]>;
