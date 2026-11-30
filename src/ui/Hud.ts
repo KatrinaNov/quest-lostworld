@@ -1,6 +1,7 @@
 import type { ConnectionStatus, GameBridge, Player } from '../network/types';
 import { isFullscreenSupported, isMobileDevice, isStandalone } from './Fullscreen';
 import type { Notifications } from './Notifications';
+import { QuestMusic } from './QuestMusic';
 
 const LEAVE_CONFIRM_MS = 3000;
 
@@ -36,6 +37,7 @@ export class Hud {
   private readonly dot: HTMLElement;
   private readonly list: HTMLElement;
   private readonly leaveBtn: HTMLButtonElement;
+  private readonly music: QuestMusic;
   private leaveTimer: number | null = null;
   private readonly unsubscribe: Array<() => void> = [];
 
@@ -58,6 +60,7 @@ export class Hud {
         <ul class="hud-players"></ul>
       </div>
       <div class="hud-right">
+        <button type="button" class="hud-music" aria-label="Музыка"><span aria-hidden="true">♪</span></button>
         <button type="button" class="hud-fs" aria-label="Во весь экран" title="Во весь экран" hidden>
           <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true">
             <path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5" fill="none" stroke="currentColor"
@@ -72,6 +75,7 @@ export class Hud {
     this.dot = this.root.querySelector<HTMLElement>('.hud-dot') as HTMLElement;
     this.list = this.root.querySelector<HTMLElement>('.hud-players') as HTMLElement;
     this.leaveBtn = this.root.querySelector<HTMLButtonElement>('.hud-leave') as HTMLButtonElement;
+    this.music = new QuestMusic(this.root.querySelector<HTMLButtonElement>('.hud-music')!);
     const codeBtn = this.root.querySelector<HTMLButtonElement>('.hud-code') as HTMLButtonElement;
     (this.root.querySelector('.hud-code-value') as HTMLElement).textContent = room.roomCode;
 
@@ -94,6 +98,7 @@ export class Hud {
   }
 
   destroy(): void {
+    this.music.destroy();
     for (const off of this.unsubscribe) off();
     if (this.leaveTimer !== null) window.clearTimeout(this.leaveTimer);
     this.root.remove();

@@ -1,6 +1,12 @@
 import type { JungleQuestState, JungleSymbolId } from '../game/quest/jungleQuestTypes';
 import { JUNGLE_CAMP_NOTE, JUNGLE_SYMBOLS } from '../game/quest/jungleQuestConfig';
 
+const ENVELOPE_TITLE = 'СЛЕД ПРЕЖНИХ ИСКАТЕЛЕЙ';
+const ENVELOPE_RIDDLE = `<div class="jungle-three-leaves" aria-label="Знак трёх листьев">❧ ❧ ❧</div>
+  <p>Прежние искатели клада спрятали в вашем мире четыре конверта. Каждый отмечен тремя листьями.</p>
+  <p><em>Не солнце, а тьму прогоняю.<br>Стою на месте, а путь освещаю. Кто я?</em></p>
+  <p>Ищите конверты рядом с отгадкой. Соберите все четыре подсказки и разгадайте заветное слово.</p>`;
+
 /** Компактный прогресс и модальные шаги квеста второй локации. */
 export class JungleQuestHud {
   private readonly progress: HTMLElement;
@@ -20,6 +26,7 @@ export class JungleQuestHud {
     this.dialog.className = 'legend-modal jungle-modal';
     this.dialog.setAttribute('role', 'dialog');
     this.dialog.setAttribute('aria-modal', 'true');
+    this.dialog.setAttribute('aria-labelledby', 'jungle-dialog-title');
     this.backdrop.appendChild(this.dialog);
     parent.appendChild(this.backdrop);
   }
@@ -56,11 +63,8 @@ export class JungleQuestHud {
 
   showCompletion(onConfirm: () => void): void {
     this.open(
-      'СЛЕД ПРЕЖНИХ ИСКАТЕЛЕЙ',
-      `<div class="jungle-three-leaves" aria-label="Знак трёх листьев">❧ ❧ ❧</div>
-      <p>Прежние искатели клада спрятали в вашем мире четыре конверта. Каждый отмечен тремя листьями.</p>
-      <p><em>Не солнце, а тьму прогоняю.<br>Стою на месте, а путь освещаю. Кто я?</em></p>
-      <p>Ищите конверты рядом с отгадкой. Соберите все четыре подсказки и разгадайте заветное слово.</p>`,
+      ENVELOPE_TITLE,
+      ENVELOPE_RIDDLE,
       'Мы нашли конверты',
       onConfirm,
     );
@@ -68,11 +72,24 @@ export class JungleQuestHud {
 
   showSecret(onSubmit: (value: string) => Promise<'wrong' | 'opened' | 'ignored'>): void {
     this.dialog.innerHTML = `
-      <h2 class="legend-title">СЛОВО ИСКАТЕЛЕЙ</h2>
-      <div class="legend-body"><p>Разгадайте слово из четырёх конвертов и введите его, чтобы открыть храм.</p></div>
-      <input class="jungle-secret" aria-label="Секретное слово" placeholder="Введите секретное слово" autocomplete="off" autocapitalize="characters" />
-      <p class="jungle-secret-error" hidden></p>
-      <button type="button" class="legend-start">Проверить</button>`;
+      <h2 id="jungle-dialog-title" class="legend-title" tabindex="-1">СЛОВО ИСКАТЕЛЕЙ</h2>
+      <div class="jungle-dialog-view">
+        <div class="legend-body"><p>Разгадайте слово из четырёх конвертов и введите его, чтобы открыть храм.</p></div>
+        <input class="jungle-secret" aria-label="Секретное слово" placeholder="Введите секретное слово" autocomplete="off" autocapitalize="characters" />
+        <p class="jungle-secret-error" role="status" hidden></p>
+        <div class="jungle-secret-actions">
+          <button type="button" class="legend-start">Проверить</button>
+          <button type="button" class="legend-start jungle-hint">Подсказка</button>
+        </div>
+      </div>
+      <div class="jungle-dialog-view jungle-envelope-hint" hidden>
+        <div class="legend-body">${ENVELOPE_RIDDLE}</div>
+        <button type="button" class="legend-start">Назад к слову</button>
+      </div>`;
+    const title = this.dialog.querySelector<HTMLElement>('.legend-title')!;
+    const entry = this.dialog.querySelector<HTMLElement>('.jungle-dialog-view')!;
+    const hint = this.dialog.querySelector<HTMLElement>('.jungle-envelope-hint')!;
+    const hintButton = entry.querySelector<HTMLButtonElement>('.jungle-hint')!;
     const input = this.dialog.querySelector('.jungle-secret') as HTMLInputElement;
     const error = this.dialog.querySelector('.jungle-secret-error') as HTMLElement;
     const button = this.dialog.querySelector('.legend-start') as HTMLButtonElement;
@@ -84,9 +101,23 @@ export class JungleQuestHud {
       if (result === 'wrong' && input.isConnected) {
         error.textContent = 'Сверьтесь с подсказками из конвертов и попробуйте ещё раз.';
         error.hidden = false;
-        input.focus();
+        if (!entry.hidden) input.focus();
       }
     };
+    hintButton.addEventListener('click', () => {
+      entry.hidden = true;
+      hint.hidden = false;
+      title.textContent = ENVELOPE_TITLE;
+      this.dialog.scrollTop = 0;
+      title.focus({ preventScroll: true });
+    });
+    hint.querySelector('button')!.addEventListener('click', () => {
+      hint.hidden = true;
+      entry.hidden = false;
+      title.textContent = 'СЛОВО ИСКАТЕЛЕЙ';
+      this.dialog.scrollTop = 0;
+      hintButton.focus({ preventScroll: true });
+    });
     button.addEventListener('click', () => void submit());
     input.addEventListener('keydown', (event) => {
       event.stopPropagation();
@@ -122,7 +153,7 @@ export class JungleQuestHud {
   }
 
   private open(title: string, body: string, buttonText: string, onClose: () => void): void {
-    this.dialog.innerHTML = `<h2 class="legend-title"></h2><div class="legend-body"></div><button type="button" class="legend-start"></button>`;
+    this.dialog.innerHTML = `<h2 id="jungle-dialog-title" class="legend-title"></h2><div class="legend-body"></div><button type="button" class="legend-start"></button>`;
     this.dialog.querySelector('.legend-title')!.textContent = title;
     this.dialog.querySelector('.legend-body')!.innerHTML = body;
     const button = this.dialog.querySelector('.legend-start') as HTMLButtonElement;
