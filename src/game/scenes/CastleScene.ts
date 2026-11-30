@@ -89,18 +89,21 @@ export class CastleScene extends Phaser.Scene {
     const dt = Math.min(delta, 100);
     const teamSize = this.state.mirrorTeam.length;
     const bossWindow = this.state.boss ? castleBossWindow(this.state.boss, teamSize) : null;
-    this.world.update(time, dt, bossWindow?.phase);
-    if (this.state.boss && bossWindow) this.hud.setBossWindow(this.state.boss, bossWindow, teamSize, this.bridge.self.id);
+    this.world.update(time, dt, bossWindow);
     if (this.respawnAt) {
       if (time >= this.respawnAt) this.finishRespawn();
     } else if (!this.hud.isOpen() && !this.mirrors.isHolding()) {
       this.position = this.movement.step(this.position, dt / 1000);
-      const guardianFire = this.state.openedMask !== ALL_CASTLE_SEALS;
-      const bossFire = bossWindow?.phase === 'fire' && bossWindow.round !== this.lastFireRound;
-      if ((guardianFire || bossFire) && castleFireHits(this.position, WORLD_CONFIG.player.radius)) {
-        if (bossFire) this.lastFireRound = bossWindow.round;
-        this.respawnFromFire(time, guardianFire);
+      const radius = WORLD_CONFIG.player.radius;
+      if (bossWindow?.phase === 'fire' && bossWindow.round !== this.lastFireRound && this.world.hitsBossFire(this.position, radius)) {
+        this.lastFireRound = bossWindow.round;
+        this.respawnFromFire(time, false);
+      } else if (this.state.openedMask !== ALL_CASTLE_SEALS && castleFireHits(this.position, radius)) {
+        this.respawnFromFire(time, true);
       }
+    }
+    if (this.state.boss && bossWindow) {
+      this.hud.setBossWindow(this.state.boss, bossWindow, teamSize, this.bridge.self.id, this.respawnAt > time);
     }
     const { x, y } = this.position;
     this.local.tickLocal(x, y, this.movement.getDirection(), time);
@@ -228,9 +231,7 @@ export class CastleScene extends Phaser.Scene {
     this.mirrors.release();
     this.local.setVisible(false);
     this.movement.reset();
-    this.notifications()?.show(returnToSpawn
-      ? 'Драконье пламя настигло вас. Возвращаемся ко входу.'
-      : 'Вас настиг огонь. Возвращение через секунду.', 'warn');
+    if (returnToSpawn) this.notifications()?.show('Драконье пламя настигло вас. Возвращаемся ко входу.', 'warn');
     this.cameras.main.flash(225, 162, 54, 34);
   }
 

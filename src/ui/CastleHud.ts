@@ -55,25 +55,27 @@ export class CastleHud {
     if (this.sealId !== null && isCastleSealOpen(state, this.sealId)) this.close();
   }
 
-  setBossWindow(boss: CastleBossState, window: CastleBossWindow, teamSize: number, selfId: string): void {
+  setBossWindow(boss: CastleBossState, window: CastleBossWindow, teamSize: number, selfId: string, respawning: boolean): void {
     const seconds = Math.ceil(window.remaining / 1000);
-    const key = [window.phase, boss.lives, seconds, window.hits.length, window.hits.includes(selfId)].join(':');
+    const key = [window.phase, boss.lives, seconds, teamSize, window.hits.length, window.hits.includes(selfId), respawning].join(':');
     if (key === this.bossStatus) return;
     this.bossStatus = key;
     const hearts = Array.from({ length: CASTLE_BOSS_LIVES }, (_, index) => index < boss.lives ? '♥' : '♡').join(' ');
     const messages: Record<CastleBossWindow['phase'], string> = {
       preparing: 'Печати открыты. Подойдите ближе к дракону.',
-      warning: 'Отойдите от огня! Жизнь снимет только удар всей команды.',
-      fire: 'Дракон выдыхает пламя. Приготовьтесь ударить!',
+      warning: 'Перейдите на клетку с голубой рамкой!',
+      fire: 'Огонь! Подождите на безопасной клетке.',
       strike: window.hits.includes(selfId) ? 'Ваш удар засчитан. Ждём команду.' : 'Дракон уязвим. Подойдите и ударьте!',
       recovery: 'Дракон потерял жизнь. Готовьтесь к новой атаке.',
       defeated: 'Дракон повержен. Сундук открыт!',
     };
+    const message = respawning && boss.lives > 0 ? 'Пламя настигло вас. Возвращение через секунду.' : messages[window.phase];
     const timer = window.phase === 'strike'
-      ? `<div><b>${seconds} с</b><span>·</span><span>Удары ${window.hits.length}/${teamSize}</span></div>` : '';
+      ? `<div class="castle-boss-timer"><b>${seconds} с</b><span>·</span><span>Удары ${window.hits.length}/${teamSize}</span></div>` : '';
     this.progress.classList.add('castle-progress--boss');
     this.progress.innerHTML = `<strong>Дракон <span class="castle-boss-hearts" aria-label="Жизней ${boss.lives} из ${CASTLE_BOSS_LIVES}">${hearts}</span></strong>
-      <p>${messages[window.phase]}</p>${timer}`;
+      <p>${message}</p>${timer}
+      ${boss.lives > 0 ? '<aside class="castle-boss-clue"><strong>Ударьте все вместе</strong><span>Каждый игрок должен нанести свой удар за те же 5 секунд.</span></aside>' : ''}`;
   }
 
   setLoading(message: string, retry?: () => void): void {

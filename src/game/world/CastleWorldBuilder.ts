@@ -5,6 +5,7 @@ import type { CastleBossWindow } from '../quest/castleBoss';
 import { ALL_CASTLE_SEALS, isCastleSealOpen, type CastleQuestState } from '../quest/castleQuestTypes';
 import { addCastleHall, CASTLE_BRAZIERS, CASTLE_COLUMNS, CASTLE_TREASURE, diamond } from './CastleDecor';
 import { buildCastleFire } from './CastleFire';
+import { buildCastleBossFire } from './CastleBossFire';
 import dragonUrl from './castle-dragon.webp';
 
 type Graphics = Phaser.GameObjects.Graphics;
@@ -26,6 +27,7 @@ export function buildCastleWorld(scene: Phaser.Scene) {
   const dragonShadow = scene.add.ellipse(720, 248, 362, 118, 0x291d2a, 0.52);
   const dragon = scene.add.image(720, 211, DRAGON).setDisplaySize(380, 253).setDepth(3);
   const fire = buildCastleFire(scene, AMBER_GLOW);
+  const bossFire = buildCastleBossFire(scene);
   const strikeMark = scene.add.graphics().setDepth(4).setVisible(false);
   const aim = CASTLE_DRAGON_TARGET;
   strikeMark.lineStyle(3, 0xffdb85, 0.9).strokeEllipse(aim.x, aim.y, 78, 34);
@@ -58,7 +60,9 @@ export function buildCastleWorld(scene: Phaser.Scene) {
 
   return {
     obstacles,
-    update(time: number, delta: number, phase?: CastleBossWindow['phase']): void {
+    hitsBossFire: bossFire.hits,
+    update(time: number, delta: number, window: CastleBossWindow | null): void {
+      const phase = window?.phase;
       if (phase !== previousPhase) {
         strikeMark.setVisible(phase === 'strike');
         if (phase === 'warning' || phase === 'fire') dragon.setTint(0xffcfad);
@@ -71,9 +75,8 @@ export function buildCastleWorld(scene: Phaser.Scene) {
         headDrop += (target - headDrop) * Math.min(1, delta / 90);
         dragon.setY(211 + headDrop * 29).setDisplaySize(380, 253 - headDrop * 18);
       }
-      const mode = defeated ? 'off' : lastMask !== ALL_CASTLE_SEALS || phase === 'fire' ? 'fire'
-        : phase === 'warning' ? 'warning' : 'off';
-      fire.update(time, mode);
+      fire.update(time, !defeated && lastMask !== ALL_CASTLE_SEALS);
+      bossFire.update(time, window);
     },
     setProgress(state: CastleQuestState): void {
       if (state.openedMask !== lastMask) {
