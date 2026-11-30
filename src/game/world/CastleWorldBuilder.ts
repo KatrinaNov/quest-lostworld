@@ -1,6 +1,7 @@
 import type Phaser from 'phaser';
-import { CASTLE_CHEST, CASTLE_SEALS, type CastleSeal } from '../config/castleConfig';
+import { CASTLE_CHEST, CASTLE_DRAGON_TARGET, CASTLE_SEALS, type CastleSeal } from '../config/castleConfig';
 import type { Obstacle } from '../config/worldConfig';
+import type { CastleBossWindow } from '../quest/castleBoss';
 import { ALL_CASTLE_SEALS, isCastleSealOpen, type CastleQuestState } from '../quest/castleQuestTypes';
 import { addCastleHall, CASTLE_BRAZIERS, CASTLE_COLUMNS, CASTLE_TREASURE, diamond } from './CastleDecor';
 import { buildCastleFire } from './CastleFire';
@@ -25,6 +26,10 @@ export function buildCastleWorld(scene: Phaser.Scene) {
   const dragonShadow = scene.add.ellipse(720, 248, 362, 118, 0x291d2a, 0.52);
   const dragon = scene.add.image(720, 211, DRAGON).setDisplaySize(380, 253).setDepth(3);
   const fire = buildCastleFire(scene, AMBER_GLOW);
+  const strikeMark = scene.add.graphics().setDepth(4).setVisible(false);
+  const aim = CASTLE_DRAGON_TARGET;
+  strikeMark.lineStyle(3, 0xffdb85, 0.9).strokeEllipse(aim.x, aim.y, 78, 34);
+  strikeMark.lineStyle(1, 0xfff2c5, 0.8).strokeEllipse(aim.x, aim.y, 61, 25);
   const guardian: Obstacle = { x: 720, y: 228, r: 92 };
   const obstacles: Obstacle[] = [
     guardian,
@@ -46,25 +51,45 @@ export function buildCastleWorld(scene: Phaser.Scene) {
   glints.fillStyle(0xfff4bf).fillPoints(diamond(x - 36, y - 56, 5, 8), true)
     .fillPoints(diamond(x + 45, y - 38, 5, 8), true).fillPoints(diamond(x + 14, y - 79, 4, 6), true);
   let lastMask = -1;
+  let defeated = false;
+  let previousPhase: CastleBossWindow['phase'] | undefined;
+  let headDrop = 0;
+  drawChest(chest, false);
 
   return {
     obstacles,
-    update(time: number): void { fire.update(time); },
-    setProgress(state: CastleQuestState): void {
-      if (state.openedMask === lastMask) return;
-      for (const seal of CASTLE_SEALS) {
-        const { pedestal, glow } = seals[seal.id];
-        const open = isCastleSealOpen(state, seal.id);
-        if (lastMask >= 0 && Boolean(lastMask & (1 << seal.id)) === open) continue;
-        drawSeal(pedestal, seal, open);
-        glow.setVisible(open);
-        if (open) scene.tweens.add({ targets: glow, alpha: { from: 0.7, to: 1 }, yoyo: true, repeat: -1, duration: 640 });
+    update(time: number, delta: number, phase?: CastleBossWindow['phase']): void {
+      if (phase !== previousPhase) {
+        strikeMark.setVisible(phase === 'strike');
+        if (phase === 'warning' || phase === 'fire') dragon.setTint(0xffcfad);
+        else dragon.clearTint();
+        previousPhase = phase;
       }
-      const opened = state.openedMask === ALL_CASTLE_SEALS;
-      if (lastMask === -1 || opened) drawChest(chest, opened);
-      lastMask = state.openedMask;
-      if (!opened) return;
-      fire.extinguish();
+      if (strikeMark.visible) strikeMark.setAlpha(0.7 + 0.25 * Math.sin(time / 145));
+      if (dragon.visible) {
+        const target = phase === 'strike' ? 1 : 0;
+        headDrop += (target - headDrop) * Math.min(1, delta / 90);
+        dragon.setY(211 + headDrop * 29).setDisplaySize(380, 253 - headDrop * 18);
+      }
+      const mode = defeated ? 'off' : lastMask !== ALL_CASTLE_SEALS || phase === 'fire' ? 'fire'
+        : phase === 'warning' ? 'warning' : 'off';
+      fire.update(time, mode);
+    },
+    setProgress(state: CastleQuestState): void {
+      if (state.openedMask !== lastMask) {
+        for (const seal of CASTLE_SEALS) {
+          const { pedestal, glow } = seals[seal.id];
+          const open = isCastleSealOpen(state, seal.id);
+          if (lastMask >= 0 && Boolean(lastMask & (1 << seal.id)) === open) continue;
+          drawSeal(pedestal, seal, open);
+          glow.setVisible(open);
+          if (open) scene.tweens.add({ targets: glow, alpha: { from: 0.7, to: 1 }, yoyo: true, repeat: -1, duration: 640 });
+        }
+        lastMask = state.openedMask;
+      }
+      if (defeated || state.boss?.lives !== 0) return;
+      defeated = true;
+      drawChest(chest, true);
       obstacles.splice(obstacles.indexOf(guardian), 1);
       dragon.setVisible(false);
       dragonShadow.setVisible(false);

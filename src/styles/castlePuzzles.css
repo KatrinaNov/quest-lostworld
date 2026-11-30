@@ -201,3 +201,7 @@
   box-shadow: 0 0 10px #f7b55e86;
   cursor: grabbing;
 }
+
+.castle-progress--boss { width: max-content; max-width: min(48vw, 330px); pointer-events: none; }
+.castle-progress--boss p { margin: 3px 0 0; line-height: 1.25; }
+.castle-boss-hearts { margin-left: 5px; color: #ff917a; font-size: 16px; }

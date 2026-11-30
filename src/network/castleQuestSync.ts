@@ -6,6 +6,7 @@ export class CastleQuestSync extends Emitter<{ castleState: CastleQuestState }> 
   private state = initialCastleQuestState();
   private ready = false;
   private closed = false;
+  private clockOffset = 0;
   private channel: RealtimeChannel | null = null;
 
   constructor(private readonly client: SupabaseClient, private readonly roomCode: string) { super(); }
@@ -21,7 +22,7 @@ export class CastleQuestSync extends Emitter<{ castleState: CastleQuestState }> 
       { event: 'UPDATE', schema: 'public', table: 'castle_quest_states', filter: `room_code=eq.${this.roomCode}` },
       ({ new: row, commit_timestamp: committed }) => this.apply({
         revision: row.revision, openedMask: row.opened_mask,
-        mirrorTeam: this.state.mirrorTeam, mirrorHolds: row.mirror_holds,
+        mirrorTeam: this.state.mirrorTeam, mirrorHolds: row.mirror_holds, boss: row.boss,
       }, Date.parse(committed)),
     );
     this.channel.subscribe((status) => {
@@ -32,6 +33,8 @@ export class CastleQuestSync extends Emitter<{ castleState: CastleQuestState }> 
   async refresh(): Promise<void> { await this.act(); }
   answer(seal: number, answer?: string): Promise<CastleAnswer> { return this.act(seal, answer); }
 
+  hitDragon(round: number): Promise<CastleAnswer> { return this.act(undefined, `BOSS_HIT:${round}`); }
+
   async destroy(): Promise<void> {
     this.closed = true;
     this.clearListeners();
@@ -41,6 +44,7 @@ export class CastleQuestSync extends Emitter<{ castleState: CastleQuestState }> 
 
   private async act(seal?: number, answer?: string): Promise<CastleAnswer> {
     if (this.closed) return { result: 'loading' };
+    const sentAt = Date.now();
     const { data, error } = await this.client.rpc('castle_quest_action', {
       p_room_code: this.roomCode,
       p_seal: seal ?? null,
@@ -48,7 +52,11 @@ export class CastleQuestSync extends Emitter<{ castleState: CastleQuestState }> 
     });
     if (error) throw error;
     const response = data as { result?: CastleAnswerResult; state?: unknown; memory?: unknown; serverTime?: number } | null;
-    if (!this.apply(response?.state, response?.serverTime)) throw new Error('Invalid castle quest state');
+    const serverTime = response?.serverTime;
+    if (typeof serverTime === 'number' && Number.isFinite(serverTime)) {
+      this.clockOffset = serverTime - (sentAt + Date.now()) / 2;
+    }
+    if (!this.apply(response?.state, serverTime, true)) throw new Error('Invalid castle quest state');
     const result = response?.result ?? 'loading';
     if (result !== 'memory') return { result };
     const memory = parseCastleMemoryRound(response?.memory);
@@ -56,10 +64,11 @@ export class CastleQuestSync extends Emitter<{ castleState: CastleQuestState }> 
     return { result, memory };
   }
 
-  private apply(raw: unknown, serverTime?: number): boolean {
-    const state = parseCastleQuestState(raw, Number.isFinite(serverTime) ? serverTime : undefined);
+  private apply(raw: unknown, serverTime?: number, fromRpc = false): boolean {
+    const state = parseCastleQuestState(raw, Number.isFinite(serverTime) ? serverTime : undefined, this.clockOffset);
     if (!state) return false;
-    if (!this.closed && (!this.ready || state.revision > this.state.revision)) {
+    if (!this.closed && (!this.ready || state.revision > this.state.revision ||
+        (fromRpc && state.boss && state.revision === this.state.revision && state.boss.startsAt !== this.state.boss?.startsAt))) {
       this.ready = true;
       this.state = state;
       this.emit('castleState', state);

@@ -1,6 +1,8 @@
 export const CASTLE_BOUNDS = { minX: 146, maxX: 1294, minY: 160, maxY: 910 };
 export const CASTLE_SPAWN = { x: 720, y: 874 };
 export const CASTLE_CHEST = { x: 720, y: 412 };
+export const CASTLE_DRAGON_TARGET = { x: CASTLE_CHEST.x, y: 342 };
+export const CASTLE_DRAGON_REACH = 146;
 export const CASTLE_WIDTH = 1440;
 export const CASTLE_HEIGHT = 1000;
 

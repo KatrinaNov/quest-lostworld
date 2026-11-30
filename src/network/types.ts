@@ -148,6 +148,7 @@ export interface GameBridge {
   isCastleQuestReady(): boolean;
   castleStart(): Promise<void>;
   castleAnswer(seal: number, answer?: string): Promise<import('../game/quest/castleQuestTypes').CastleAnswer>;
+  castleHitDragon(round: number): Promise<import('../game/quest/castleQuestTypes').CastleAnswer>;
 }
 
 /** Сессия комнаты для приложения: мост для игры + возможность выйти. */

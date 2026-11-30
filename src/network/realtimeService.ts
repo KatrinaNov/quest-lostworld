@@ -275,6 +275,10 @@ export class RealtimeRoom extends Emitter<RoomEvents> implements RoomSession {
     return this.castleQuest?.answer(seal, answer) ?? Promise.resolve({ result: 'loading' as const });
   }
 
+  castleHitDragon(round: number) {
+    return this.castleQuest?.hitDragon(round) ?? Promise.resolve({ result: 'loading' as const });
+  }
+
   /**
    * Подключение к комнате с проверками:
    *  - create: комната с таким кодом не должна существовать;

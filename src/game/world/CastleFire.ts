@@ -42,6 +42,10 @@ export function castleFireHits({ x, y }: Point, radius: number): boolean {
 export function buildCastleFire(scene: Phaser.Scene, glowTexture: string) {
   const light = scene.add.image(CENTER, 432, glowTexture).setDepth(0).setScale(3.25, 2.72);
   const flame = scene.add.graphics().setDepth(CASTLE_CHEST.y - 1);
+  const warning = scene.add.graphics().setDepth(1).setVisible(false);
+  warning.fillStyle(0xff6b46, 0.45).fillPoints(EDGE, true);
+  warning.lineStyle(4, 0xffbf71, 0.95).strokePoints(EDGE, true);
+  warning.lineStyle(2, 0xffdea3, 0.8).lineBetween(CENTER, MOUTH_Y + 9, CENTER, 503);
   let nextDraw = 0;
   function draw(time: number): void {
     flame.clear();
@@ -85,14 +89,14 @@ export function buildCastleFire(scene: Phaser.Scene, glowTexture: string) {
   }
   draw(0);
   return {
-    update(time: number): void {
+    update(time: number, mode: 'warning' | 'fire' | 'off'): void {
+      warning.setVisible(mode === 'warning');
+      if (warning.visible) warning.setAlpha(0.75 + Math.sin(time / 190) * 0.2);
+      flame.setVisible(mode === 'fire');
+      light.setVisible(mode === 'fire');
       if (!flame.visible || time < nextDraw) return;
       nextDraw = time + 33;
       draw(time);
-    },
-    extinguish(): void {
-      flame.setVisible(false);
-      light.setVisible(false);
     },
   };
 }

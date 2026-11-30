@@ -1,4 +1,5 @@
 import { CASTLE_GIFT_HINT, CASTLE_SEALS, type CastleSeal } from '../game/config/castleConfig';
+import { CASTLE_BOSS_LIVES, type CastleBossState, type CastleBossWindow } from '../game/quest/castleBoss';
 import { isCastleSealOpen, type CastleAnswer, type CastleQuestState } from '../game/quest/castleQuestTypes';
 import { memoryPuzzleMarkup, mountCastleMemory } from './CastleMemoryPuzzle';
 import { mountRelicOrder, relicOrderMarkup } from './CastleRelicOrder';
@@ -25,6 +26,7 @@ export class CastleHud {
   private readonly dialog: HTMLElement;
   private sealId: number | null = null;
   private puzzleCleanup: (() => void) | null = null;
+  private bossStatus = '';
 
   constructor(parent: HTMLElement) {
     this.progress = document.createElement('section');
@@ -51,6 +53,27 @@ export class CastleHud {
     const wards = CASTLE_SEALS.map((seal) => `<span class="castle-ward${isCastleSealOpen(state, seal.id) ? ' castle-ward--open' : ''}" aria-hidden="true">${seal.glyph}</span>`);
     this.progress.innerHTML = `<strong>Печати замка ${count}/4</strong><div>${wards.join('')}</div>`;
     if (this.sealId !== null && isCastleSealOpen(state, this.sealId)) this.close();
+  }
+
+  setBossWindow(boss: CastleBossState, window: CastleBossWindow, teamSize: number, selfId: string): void {
+    const seconds = Math.ceil(window.remaining / 1000);
+    const key = [window.phase, boss.lives, seconds, window.hits.length, window.hits.includes(selfId)].join(':');
+    if (key === this.bossStatus) return;
+    this.bossStatus = key;
+    const hearts = Array.from({ length: CASTLE_BOSS_LIVES }, (_, index) => index < boss.lives ? '♥' : '♡').join(' ');
+    const messages: Record<CastleBossWindow['phase'], string> = {
+      preparing: 'Печати открыты. Подойдите ближе к дракону.',
+      warning: 'Отойдите от огня! Жизнь снимет только удар всей команды.',
+      fire: 'Дракон выдыхает пламя. Приготовьтесь ударить!',
+      strike: window.hits.includes(selfId) ? 'Ваш удар засчитан. Ждём команду.' : 'Дракон уязвим. Подойдите и ударьте!',
+      recovery: 'Дракон потерял жизнь. Готовьтесь к новой атаке.',
+      defeated: 'Дракон повержен. Сундук открыт!',
+    };
+    const timer = window.phase === 'strike'
+      ? `<div><b>${seconds} с</b><span>·</span><span>Удары ${window.hits.length}/${teamSize}</span></div>` : '';
+    this.progress.classList.add('castle-progress--boss');
+    this.progress.innerHTML = `<strong>Дракон <span class="castle-boss-hearts" aria-label="Жизней ${boss.lives} из ${CASTLE_BOSS_LIVES}">${hearts}</span></strong>
+      <p>${messages[window.phase]}</p>${timer}`;
   }
 
   setLoading(message: string, retry?: () => void): void {
@@ -113,14 +136,14 @@ export class CastleHud {
 
   showEnding(): void {
     this.sealId = null;
-    this.show('Вы нашли клад!', '<p>Последняя печать вспыхнула. Пламя погасло, и дракон растворился в золотом свете. В открытом сундуке осталось послание стража.</p>' +
+    this.show('Вы нашли клад!', '<p>Ваш последний общий удар остановил дракона. Страж растворился в золотом свете, и в открытом сундуке вы нашли его послание.</p>' +
       '<p>«Вы отыскали ключи, раскрыли тайну джунглей, прошли храм и выбрались из лабиринта. Всё это вам удалось, потому что вы держались вместе. Поздравляю, искатели! Клад затерянного мира теперь ваш».</p>' +
       `<p class="castle-gift"><strong>${CASTLE_GIFT_HINT}</strong></p>`, '<button type="button" class="legend-start" data-close>За кладом!</button>');
   }
 
   showWelcome(): void {
     this.show('Замок дракона', '<p>Страж укрыл сундук своим пламенем. Держитесь подальше от огня: он отбросит вас ко входу.</p>' +
-      '<p>Осмотрите четыре постамента. Снимите все печати, чтобы погасить пламя и добраться до клада.</p>',
+      '<p>Осмотрите четыре постамента. Снимите все печати, чтобы вызвать дракона на бой. Победите его вместе, и сундук откроется.</p>',
     '<button type="button" class="legend-start" data-close>Осмотреть замок</button>');
   }
 

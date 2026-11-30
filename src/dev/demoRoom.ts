@@ -19,6 +19,7 @@ import {
 } from '../game/quest/jungleQuestTypes';
 import { initialTempleQuestState, type TempleQuestState } from '../game/quest/templeQuestTypes';
 import { initialMazePlayerState, initialMazeQuestState, MAZE_GLYPHS, MAZE_PHRASE, mazeAssemblyReady, type MazeQuestState } from '../game/quest/mazeQuestTypes';
+import { castleBossWindow, startCastleBoss } from '../game/quest/castleBoss';
 import { ALL_CASTLE_SEALS, CASTLE_MEMORY_LENGTHS, CASTLE_MIRROR_LEASE_MS, CASTLE_MIRROR_SEAL, initialCastleQuestState, isCastleSealOpen, type CastleAnswer, type CastleMemoryRound, type CastleQuestState } from '../game/quest/castleQuestTypes';
 
 /**
@@ -40,9 +41,11 @@ export class DemoRoom extends Emitter<RoomEvents> implements RoomSession {
   private castleState = initialCastleQuestState();
   private castleMemory: CastleMemoryRound | null = null;
   private mirrorAlignedSince = 0;
+  private readonly previewCastleBoss: boolean;
 
   constructor(name: string, preview: DevPreviewOptions | null = null) {
     super();
+    this.previewCastleBoss = preview?.castleBoss ?? false;
     const islandSpawn = WORLD_CONFIG.spawnPoints[0];
     this.self = {
       id: 'demo-self',
@@ -273,7 +276,9 @@ export class DemoRoom extends Emitter<RoomEvents> implements RoomSession {
   isCastleQuestReady() { return true; }
   async castleStart(): Promise<void> {
     if (!this.castleState.mirrorTeam.length) {
-      this.castleState = { ...this.castleState, mirrorTeam: [this.self.id] };
+      this.castleState = { ...this.castleState, mirrorTeam: [this.self.id],
+        ...(this.previewCastleBoss ? { openedMask: ALL_CASTLE_SEALS, boss: startCastleBoss() } : {}),
+      };
       this.emit('players', this.getPlayers());
     }
     this.emit('castleState', this.castleState);
@@ -297,8 +302,20 @@ export class DemoRoom extends Emitter<RoomEvents> implements RoomSession {
       if (!expected || normalized !== expected) return { result: 'wrong' };
     }
     const openedMask = this.castleState.openedMask | (1 << seal);
-    this.updateCastle({ openedMask, ...(seal === CASTLE_MIRROR_SEAL ? { mirrorHolds: {} } : {}) });
+    this.updateCastle({ openedMask, ...(seal === CASTLE_MIRROR_SEAL ? { mirrorHolds: {} } : {}),
+      ...(openedMask === ALL_CASTLE_SEALS ? { boss: startCastleBoss() } : {}),
+    });
     return { result: openedMask === ALL_CASTLE_SEALS ? 'completed' : 'opened' };
+  }
+
+  async castleHitDragon(round: number): Promise<CastleAnswer> {
+    const boss = this.castleState.boss;
+    if (!boss) return { result: 'missed' };
+    const window = castleBossWindow(boss, 1);
+    if (window.phase !== 'strike' || window.round !== round) return { result: 'missed' };
+    const lives = boss.lives - 1;
+    this.updateCastle({ boss: { ...boss, lives, hitRound: round, hits: [this.self.id] } });
+    return { result: lives === 0 ? 'completed' : 'hit' };
   }
 
   private holdCastleMirror(answer?: string): CastleAnswer | undefined {
