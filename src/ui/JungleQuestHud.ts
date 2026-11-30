@@ -3,9 +3,9 @@ import { JUNGLE_CAMP_NOTE, JUNGLE_SYMBOLS } from '../game/quest/jungleQuestConfi
 
 const ENVELOPE_TITLE = 'СЛЕД ПРЕЖНИХ ИСКАТЕЛЕЙ';
 const ENVELOPE_RIDDLE = `<div class="jungle-three-leaves" aria-label="Знак трёх листьев">❧ ❧ ❧</div>
-  <p>Прежние искатели клада спрятали в вашем мире четыре конверта. Каждый отмечен тремя листьями.</p>
+  <p>Прежние искатели клада спрятали в вашем мире пять конвертов. Каждый отмечен тремя листьями.</p>
   <p><em>Не солнце, а тьму прогоняю.<br>Стою на месте, а путь освещаю. Кто я?</em></p>
-  <p>Ищите конверты рядом с отгадкой. Соберите все четыре подсказки и разгадайте заветное слово.</p>`;
+  <p>Ищите конверты рядом с отгадкой. Соберите все пять подсказок и разгадайте заветное слово.</p>`;
 
 /** Компактный прогресс и модальные шаги квеста второй локации. */
 export class JungleQuestHud {
@@ -74,7 +74,7 @@ export class JungleQuestHud {
     this.dialog.innerHTML = `
       <h2 id="jungle-dialog-title" class="legend-title" tabindex="-1">СЛОВО ИСКАТЕЛЕЙ</h2>
       <div class="jungle-dialog-view">
-        <div class="legend-body"><p>Разгадайте слово из четырёх конвертов и введите его, чтобы открыть храм.</p></div>
+        <div class="legend-body"><p>Разгадайте слово по подсказкам из пяти конвертов и введите его, чтобы открыть храм.</p></div>
         <input class="jungle-secret" aria-label="Секретное слово" placeholder="Введите секретное слово" autocomplete="off" autocapitalize="characters" />
         <p class="jungle-secret-error" role="status" hidden></p>
         <div class="jungle-secret-actions">
